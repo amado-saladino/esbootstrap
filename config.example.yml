@@ -1,0 +1,31 @@
+# Example configuration for esbootstrap
+region: eu-west-1
+vpc_id: vpc-0123456789abcdef0
+
+resource_group_name: es-cluster-rg   # AWS Resource Group containing the EC2 instances
+
+nlb:
+  name: es-internal-nlb              # internal NLB to create
+  subnet_ids:                        # ideally one per AZ
+    - subnet-aaaa1111
+    - subnet-bbbb2222
+    - subnet-cccc3333
+
+target_group_prefix: es-tg
+acm_arn: arn:aws:acm:eu-west-1:111122223333:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+parameter_store_prefix: /es-cluster/prod   # keys/certs stored below this prefix
+hostname_prefix: es-node                   # es-node-1, es-node-2, ...
+
+elasticsearch:
+  version: 9.1.0
+  cluster_name: es-prod                    # optional, defaults to hostname_prefix
+  package_format: debian                   # debian | rpm
+  ca_path: /etc/elasticsearch/certs/elastic-stack-ca.p12   # CA location on each node
+
+tags:                                      # applied to every resource created
+  - {Key: Project, Value: elasticsearch}
+  - {Key: ManagedBy, Value: esbootstrap}
+
+# Optional
+state_dir: .esbootstrap
+log_dir: logs

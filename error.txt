@@ -1,0 +1,11 @@
+20:11:15 ERROR   i-0c935f162e7d143bc failed: i-0c935f162e7d143bc: command failed rc=78: set -euo pipefail
+ERROR: unable to create temporary keystore at [/etc/elasticsearch/elasticsearch.keystore.tmp], write permissions required for [/etc/elasticsearch] or run [elasticsearch-keystore upgrade], with exit code 78
+failed to run commands: exit status 78
+20:11:15 ERROR   i-0c12b1b973b6c055a failed: i-0c12b1b973b6c055a: command failed rc=78: set -euo pipefail
+ERROR: unable to create temporary keystore at [/etc/elasticsearch/elasticsearch.keystore.tmp], write permissions required for [/etc/elasticsearch] or run [elasticsearch-keystore upgrade], with exit code 78
+failed to run commands: exit status 78
+
+
+check file:
+logs/bootstrap-20261211-200801.log
+
