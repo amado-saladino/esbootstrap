@@ -43,7 +43,8 @@ def render_yml(cfg: Config, hostname: str, role: str, seed_hosts: list[str], lea
     lines += [
         "xpack.security.enabled: true",
         "xpack.security.transport.ssl.enabled: true",
-        "xpack.security.transport.ssl.verification_mode: full",
+        # Certs intentionally omit IP SANs (hostname only), while transport connects by IP
+        "xpack.security.transport.ssl.verification_mode: certificate",
         f"xpack.security.transport.ssl.keystore.path: {p12}",
         f"xpack.security.transport.ssl.truststore.path: {p12}",
         "xpack.security.http.ssl.enabled: true",
@@ -73,13 +74,19 @@ if ! cmp -s "$T/new.yml" "$CONF/elasticsearch.yml"; then
   changed=1
 fi
 if [ -f "$CONF/elasticsearch.keystore" ]; then
-  lst=$(runuser -u elasticsearch -- env ES_PATH_CONF="$CONF" "$KS" list 2>/dev/null || true)
+  lst=$(ES_PATH_CONF="$CONF" "$KS" list 2>/dev/null || true)
+  ks_changed=0
   for k in {settings}; do
     if grep -qxF "$k" <<<"$lst"; then
-      runuser -u elasticsearch -- env ES_PATH_CONF="$CONF" "$KS" remove "$k"
+      ES_PATH_CONF="$CONF" "$KS" remove "$k"
       changed=1
+      ks_changed=1
     fi
   done
+  if [ "$ks_changed" = 1 ]; then
+    chmod 660 "$CONF/elasticsearch.keystore"
+    chgrp elasticsearch "$CONF/elasticsearch.keystore" 2>/dev/null || true
+  fi
 fi
 if [ "$changed" = 1 ]; then echo updated; else echo unchanged; fi
 '''

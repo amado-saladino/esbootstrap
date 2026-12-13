@@ -34,6 +34,7 @@ def test_yml_roles_seeds_and_bootstrap(tmp_path):
     assert "node.roles: [data]" in other and "initial_master_nodes" not in other
     assert "discovery.seed_hosts: [es-node-1, es-node-2]" in other
     assert "initial_master_nodes" not in C.render_yml(cfg, "es-node-1", "master", seeds, "es-node-1", False)
+    assert "xpack.security.transport.ssl.verification_mode: certificate" in other
     assert "keystore.path: /etc/elasticsearch/certs/es-node-3.p12" in other
     import re
     assert not re.search(r"\d+\.\d+\.\d+\.\d+", other)  # no IPs anywhere
@@ -49,12 +50,20 @@ def conf(tmp_path):
     b = tmp_path / "bin"
     b.mkdir()
     ks = b / "ks"
-    ks.write_text('#!/bin/bash\nS="$(dirname "$0")/settings"\n'
-                  'case $1 in list) cat "$S";; remove) grep -vxF "$2" "$S" > "$S.n"; mv "$S.n" "$S"; echo "removed $2" >> "$(dirname "$0")/log";; esac\n')
+    ks.write_text('#!/bin/bash\nset -e\nS="$(dirname "$0")/settings"\n'
+                  'case $1 in\n'
+                  '  list) cat "$S";;\n'
+                  '  remove) grep -vxF "$2" "$S" > "$S.n"; mv "$S.n" "$S"\n'
+                  '    printf ks > "$ES_PATH_CONF/elasticsearch.keystore.tmp"\n'
+                  '    chmod 600 "$ES_PATH_CONF/elasticsearch.keystore.tmp"\n'
+                  '    mv "$ES_PATH_CONF/elasticsearch.keystore.tmp" "$ES_PATH_CONF/elasticsearch.keystore"\n'
+                  '    echo "removed $2" >> "$(dirname "$0")/log";;\n'
+                  'esac\n')
     ks.chmod(ks.stat().st_mode | stat.S_IEXEC)
     (b / "settings").write_text("keystore.seed\nautoconfiguration.password_hash\n" + "\n".join(C.AUTOCONFIG_KEYSTORE_SETTINGS) + "\n")
+    # Simulate /etc/elasticsearch (0750 root:elasticsearch) where elasticsearch user cannot write .tmp
     ru = b / "runuser"
-    ru.write_text('#!/bin/bash\nshift 2\nexec "$@"\n')
+    ru.write_text('#!/bin/bash\necho "write permissions required for [$ES_PATH_CONF]" >&2\nexit 78\n')
     ru.chmod(ru.stat().st_mode | stat.S_IEXEC)
     return dict(dir=d, bin=b, ks=str(ks))
 
@@ -71,6 +80,7 @@ def test_configure_writes_backs_up_and_cleans_keystore(conf):
     assert r.stdout.strip() == "updated"
     assert (conf["dir"] / "elasticsearch.yml").read_text() == "a: 1\n"
     assert (conf["dir"] / "elasticsearch.yml.esbootstrap.bak").read_text() == "# package default\n"
+    assert stat.S_IMODE((conf["dir"] / "elasticsearch.keystore").stat().st_mode) == 0o660
     left = (conf["bin"] / "settings").read_text().split()
     assert left == ["keystore.seed", "autoconfiguration.password_hash"]  # the elastic password hash survives
     assert run_conf(conf).stdout.strip() == "unchanged"

@@ -130,7 +130,7 @@ No passwords on any key or certificate. The leader creates the CA once with `ela
 
 ## Configure and cluster steps
 
-Each node gets `/etc/elasticsearch/elasticsearch.yml` (original saved once as `.esbootstrap.bak`) with its hostname as `node.name`, `node.roles` from the `Role` tag, `discovery.seed_hosts` = all master-eligible hostnames, and security plus TLS on transport (full hostname verification) and HTTP using the node certificate. Only the leader gets `cluster.initial_master_nodes`, and only until the cluster has formed. The package's auto-config keystore passwords are removed (our certificates have none); the `elastic` password hash is kept. A config change on an already running node is never applied by restarting: you get a warning.
+Each node gets `/etc/elasticsearch/elasticsearch.yml` (original saved once as `.esbootstrap.bak`) with its hostname as `node.name`, `node.roles` from the `Role` tag, `discovery.seed_hosts` = all master-eligible hostnames, and security plus TLS on transport (CA certificate verification, since node certificates omit IP SANs) and HTTP using the node certificate. Only the leader gets `cluster.initial_master_nodes`, and only until the cluster has formed. The package's auto-config keystore passwords are removed (our certificates have none); the `elastic` password hash is kept. A config change on an already running node is never applied by restarting: you get a warning.
 
 Then the leader is started, then the other nodes, which join through it. The step ends when the cluster is green with all nodes.
 
@@ -143,6 +143,16 @@ Then the leader is started, then the other nodes, which join through it. The ste
 ```
 
 Uses moto and simulated nodes; nothing touches a real AWS account. `tests/test_e2e.py` runs the whole step pipeline end to end, including rerun and resume-after-failure.
+
+### Cluster Health
+
+From inside any instance in the same VPC as Network Load Balancer, run these commands:
+
+```sh
+curl -u '<USERNAME>:<PASSWORD>' -k https://<NLB-DNS>/_cluster/health?pretty
+
+curl -u '<USERNAME>:<PASSWORD>' -k https://<NLB-DNS>/_cat/nodes?v
+```
 
 ## Notes
 
