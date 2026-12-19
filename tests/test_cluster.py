@@ -88,6 +88,12 @@ def test_configure_writes_backs_up_and_cleans_keystore(conf):
     assert (conf["dir"] / "elasticsearch.yml.esbootstrap.bak").read_text() == "# package default\n"  # backup kept
 
 
+def test_configure_script_sh_syntax():
+    s = C.configure_script("cluster.name: es-prod\n")
+    r = subprocess.run(["sh", "-n", "-c", s], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
 # ---------- start / cluster formation
 def test_start_script_syntax_and_validation():
     assert subprocess.run(["bash", "-n", "-c", C.start_script("es-node-1")]).returncode == 0

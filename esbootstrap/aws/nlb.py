@@ -134,6 +134,10 @@ def ensure_target_group(elb, cfg: Config, dry_run: bool = False) -> str | None:
         Name=name, Protocol="TLS", Port=ES_PORT, VpcId=cfg.vpc_id, TargetType="instance",
         HealthCheckProtocol="TCP", HealthCheckPort=str(ES_PORT), Tags=_tags(cfg, name),
     )["TargetGroups"][0]
+    elb.modify_target_group_attributes(
+            TargetGroupArn=tg["TargetGroupArn"],
+            Attributes=[{"Key": "preserve_client_ip.enabled", "Value": "false"}],
+        )
     log.info("created target group %s", name)
     return tg["TargetGroupArn"]
 

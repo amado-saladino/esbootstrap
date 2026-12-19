@@ -77,7 +77,7 @@ if [ -f "$CONF/elasticsearch.keystore" ]; then
   lst=$(ES_PATH_CONF="$CONF" "$KS" list 2>/dev/null || true)
   ks_changed=0
   for k in {settings}; do
-    if grep -qxF "$k" <<<"$lst"; then
+    if printf '%s\\n' "$lst" | grep -qxF "$k" >/dev/null; then
       ES_PATH_CONF="$CONF" "$KS" remove "$k"
       changed=1
       ks_changed=1
